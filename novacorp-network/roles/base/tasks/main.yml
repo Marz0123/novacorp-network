@@ -1,0 +1,87 @@
+---
+# ===================== Cisco IOS / IOS XE =====================
+- name: Revisar llave RSA de SSH con etiqueta (solo equipos con ssh_rsa_label)
+  cisco.ios.ios_command:
+    commands: "show crypto key mypubkey rsa {{ ssh_rsa_label }}"
+  register: _rsa
+  when:
+    - ansible_network_os == 'cisco.ios.ios'
+    - ssh_rsa_label is defined
+
+- name: Generar llave RSA 2048 para SSH (solo si falta; la usa "ip ssh rsa keypair-name" de base.j2)
+  cisco.ios.ios_config:
+    lines: ["crypto key generate rsa general-keys label {{ ssh_rsa_label }} modulus 2048"]
+  when:
+    - ansible_network_os == 'cisco.ios.ios'
+    - ssh_rsa_label is defined
+    - "'Key name' not in _rsa.stdout[0]"
+  notify: guardar configuracion
+
+- name: Base comun (hostname, dominio, SSH v2, cifrado, zona horaria)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: base.j2
+  when: ansible_network_os == 'cisco.ios.ios'
+
+- name: Usuario local admin privilegio 15 (contrasena del Vault, solo al crearlo)
+  cisco.ios.ios_user:
+    name: admin
+    privilege: 15
+    configured_password: "{{ vault_admin_password }}"
+    password_type: secret
+    update_password: on_create
+    state: present
+  when: ansible_network_os == 'cisco.ios.ios'
+  notify: guardar configuracion
+  no_log: true
+
+- name: Revisar si existe enable secret
+  cisco.ios.ios_command:
+    commands: show running-config | include ^enable secret
+  register: _enable
+  when: ansible_network_os == 'cisco.ios.ios'
+
+- name: Enable secret (solo si falta)
+  cisco.ios.ios_config:
+    lines: ["enable secret {{ vault_enable_secret }}"]
+  when:
+    - ansible_network_os == 'cisco.ios.ios'
+    - _enable.stdout[0] | length == 0
+  notify: guardar configuracion
+  no_log: true
+
+- name: Banner MOTD
+  cisco.ios.ios_banner:
+    banner: motd
+    text: "{{ banner_text }}"
+    state: present
+  when: ansible_network_os == 'cisco.ios.ios'
+  notify: guardar configuracion
+
+- name: Interfaces (Loopback0, enlaces, subinterfaces 802.1Q y SVI de gestion)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: interfaces.j2
+  when: ansible_network_os == 'cisco.ios.ios'
+
+- name: Interfaces fisicas encendidas (no shutdown)
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.name }}"
+        enabled: true
+    state: merged
+  loop: "{{ interfaces | default([]) | selectattr('enabled', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: ansible_network_os == 'cisco.ios.ios'
+  notify: guardar configuracion
+
+# ===================== MikroTik (EDGE) =====================
+- name: Base EDGE (identidad, usuario, interfaces, listas)
+  ansible.builtin.include_role:
+    name: routeros
+  vars:
+    ros_template: base
+  when: ansible_network_os == 'community.routeros.routeros'

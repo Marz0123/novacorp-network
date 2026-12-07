@@ -1,0 +1,7 @@
+{# Route-maps con etiquetas para la redistribucion mutua en HQ-R2 (doc 9.3) #}
+{% for r in route_maps | default([]) %}
+route-map {{ r.name }} {{ r.action }} {{ r.seq }}
+{% for l in r.lines %}
+ {{ l }}
+{% endfor %}
+{% endfor %}

@@ -1,0 +1,22 @@
+---
+# SW-HQ2 - C1000-24T - dominio HQ-2 (VLAN 30, 40, 70, 99)
+mgmt_svi: {name: Vlan99, description: GESTION_SW-HQ2, ip: 10.2.99.11 255.255.255.0}
+default_gateway: 10.2.99.1
+stp_root_vlans: "30,40,70,99,999"
+stp_root_priority: 24576
+
+switch_vlans:
+  - {vlan_id: 30, name: SERVIDORES_HQ}
+  - {vlan_id: 40, name: INVITADOS_HQ}
+  - {vlan_id: 70, name: ENLACE_HQ2_BR1}
+  - {vlan_id: 99, name: GESTION_HQ2}
+  - {vlan_id: 999, name: NATIVA_NO_USAR}
+
+trunk_ports:
+  - {name: GigabitEthernet1/0/1, description: TRUNK_A_HQ-R2, allowed: "30,40,70,99,999"}
+router_ports:
+  - {name: GigabitEthernet1/0/4, description: ENLACE_A_BR1_VLAN70, vlan: 70}
+user_ports:
+  - {name: GigabitEthernet1/0/2, description: SERVIDOR_SYSLOG_NTP, vlan: 30}
+  - {name: GigabitEthernet1/0/3, description: INVITADO_HQ, vlan: 40}
+unused_ports: "{{ range(5, 25) | map('string') | map('regex_replace', '^', 'GigabitEthernet1/0/') | list }}"

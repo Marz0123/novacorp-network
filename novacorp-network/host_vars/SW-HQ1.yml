@@ -1,0 +1,23 @@
+---
+# SW-HQ1 - C1000-48P - dominio HQ-1 (VLAN 10, 20, 99)
+mgmt_svi: {name: Vlan99, description: GESTION_SW-HQ1, ip: 10.1.99.11 255.255.255.0}
+default_gateway: 10.1.99.1
+# Llave SSH de 2048 bits con etiqueta (la original era de 1024). La genera el rol base si falta.
+ssh_rsa_label: SSH-RSA-2048
+stp_root_vlans: "10,20,99,999"
+stp_root_priority: 24576
+
+switch_vlans:
+  - {vlan_id: 10, name: ADMINISTRACION_HQ}
+  - {vlan_id: 20, name: VENTAS_HQ}
+  - {vlan_id: 99, name: GESTION_HQ1}
+  - {vlan_id: 999, name: NATIVA_NO_USAR}
+
+trunk_ports:
+  - {name: GigabitEthernet1/0/1, description: TRUNK_A_HQ-R1, allowed: "10,20,99,999"}
+router_ports: []
+user_ports:
+  - {name: GigabitEthernet1/0/2, description: PC-ANSIBLE, vlan: 99}
+  - {name: GigabitEthernet1/0/3, description: USUARIO_ADMINISTRACION, vlan: 10}
+  - {name: GigabitEthernet1/0/4, description: USUARIO_VENTAS, vlan: 20}
+unused_ports: "{{ range(5, 49) | map('string') | map('regex_replace', '^', 'GigabitEthernet1/0/') | list }}"

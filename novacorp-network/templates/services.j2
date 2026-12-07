@@ -1,0 +1,16 @@
+{# Servicios de gestion (doc 13, Equipo 5): NTP, Syslog, SNMPv3 y VTY solo SSH desde 10.1.99.0/24 #}
+ntp server {{ ntp_server }}
+{% if ntp_source is defined %}
+ntp source {{ ntp_source }}
+logging source-interface {{ ntp_source }}
+{% endif %}
+logging host {{ syslog_server }}
+snmp-server group {{ snmp.group }} v3 priv access {{ snmp.acl }}
+snmp-server location {{ snmp.location }}
+snmp-server contact {{ snmp.contact }}
+{% for l in vty_lines %}
+line vty {{ l }}
+ access-class VTY-SSH in
+ login local
+ transport input ssh
+{% endfor %}

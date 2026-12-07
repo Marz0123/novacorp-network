@@ -1,0 +1,92 @@
+---
+# Respaldo diario de configuraciones + linea base (doc 13, Equipo 5).
+#   backups/AAAA-MM-DD/<equipo>.cfg|.rsc  -> configuraciones completas (NO van a Git: .gitignore)
+#   baseline/<equipo>.txt                 -> show version, show ip route, show ip interface brief
+# Programarlo a diario en PC-ANSIBLE (crontab -e):
+#   0 2 * * * cd ~/novacorp-network && ansible-playbook playbooks/08_backup.yml >> ~/backup.log 2>&1
+- name: Preparar carpetas
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Carpetas de respaldo y linea base
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0750"
+      loop:
+        - "{{ playbook_dir }}/../backups/{{ now(fmt='%Y-%m-%d') }}"
+        - "{{ playbook_dir }}/../baseline"
+      changed_when: false
+
+- name: Respaldo y linea base de equipos Cisco
+  hosts: ios
+  gather_facts: false
+  vars:
+    backup_dir: "{{ inventory_dir }}/backups/{{ now(fmt='%Y-%m-%d') }}"
+  tasks:
+    - name: Respaldar running-config
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ backup_dir }}"
+          filename: "{{ inventory_hostname }}.cfg"
+      changed_when: false
+
+    - name: Comandos de linea base
+      cisco.ios.ios_command:
+        commands: "{{ baseline_commands }}"
+      register: base
+
+    - name: Guardar linea base
+      ansible.builtin.copy:
+        content: |
+          {% for c in baseline_commands %}
+          ===== {{ inventory_hostname }} :: {{ c }} =====
+          {{ base.stdout[loop.index0] }}
+
+          {% endfor %}
+        dest: "{{ inventory_dir }}/baseline/{{ inventory_hostname }}.txt"
+        mode: "0640"
+      delegate_to: localhost
+      changed_when: false
+
+- name: Respaldo y linea base de los EDGE (MikroTik)
+  hosts: edge
+  gather_facts: false
+  vars:
+    backup_dir: "{{ inventory_dir }}/backups/{{ now(fmt='%Y-%m-%d') }}"
+  tasks:
+    - name: Export completo y comandos de linea base
+      community.routeros.command:
+        commands:
+          - /export terse
+          - /system resource print
+          - /ip route print
+          - /ip address print
+      register: ros
+      # Solo lee (export/print). routeros.command no soporta --check: sin esto se salta y
+      # "Guardar export" falla con site.yml --check porque ros.stdout no existe
+      check_mode: false
+      changed_when: false
+
+    - name: Guardar export (.rsc)
+      ansible.builtin.copy:
+        content: "{{ ros.stdout[0] }}\n"
+        dest: "{{ backup_dir }}/{{ inventory_hostname }}.rsc"
+        mode: "0640"
+      delegate_to: localhost
+      changed_when: false
+      no_log: true
+
+    - name: Guardar linea base
+      ansible.builtin.copy:
+        content: |
+          {% for c in ['/system resource print', '/ip route print', '/ip address print'] %}
+          ===== {{ inventory_hostname }} :: {{ c }} =====
+          {{ ros.stdout[loop.index] }}
+
+          {% endfor %}
+        dest: "{{ inventory_dir }}/baseline/{{ inventory_hostname }}.txt"
+        mode: "0640"
+      delegate_to: localhost
+      changed_when: false

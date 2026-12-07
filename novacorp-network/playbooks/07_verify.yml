@@ -1,0 +1,204 @@
+---
+# Verificacion automatica (doc 11.4 y pruebas de la seccion 14). Solo lectura: changed=0 siempre.
+# Cada prueba que falla aparece en rojo como "...ignoring" y se cuenta en "ignored=" del
+# PLAY RECAP: la red esta bien cuando TODOS los equipos terminan con ignored=0 y failed=0.
+#   ansible-playbook playbooks/07_verify.yml
+
+- name: "Pruebas 1-2 | OSPF backbone y DR/BDR"
+  hosts: hq
+  gather_facts: false
+  tasks:
+    - name: Vecinos OSPF
+      cisco.ios.ios_command:
+        commands: show ip ospf neighbor
+      register: ospf_nbr
+
+    - name: "Prueba 1 | 3 vecinos en FULL"
+      ansible.builtin.assert:
+        that: ospf_nbr.stdout[0] | regex_findall('FULL') | length >= 3
+        fail_msg: "{{ inventory_hostname }} tiene {{ ospf_nbr.stdout[0] | regex_findall('FULL') | length }} vecinos OSPF en FULL (se esperan 3)"
+        success_msg: "{{ inventory_hostname }}: {{ ospf_nbr.stdout[0] | regex_findall('FULL') | length }} vecinos OSPF en FULL"
+      ignore_errors: true
+
+    - name: Interfaz OSPF del backbone
+      cisco.ios.ios_command:
+        commands: show ip ospf interface GigabitEthernet0/0/0
+      register: ospf_if
+
+    - name: "Prueba 2 | DR 10.255.0.3 y BDR 10.255.0.4"
+      ansible.builtin.assert:
+        that:
+          - ospf_if.stdout[0] is search('Designated Router \(ID\) 10\.255\.0\.3')
+          - ospf_if.stdout[0] is search('Backup Designated router \(ID\) 10\.255\.0\.4')
+        fail_msg: "Eleccion DR/BDR incorrecta en {{ inventory_hostname }}"
+        success_msg: "DR 10.255.0.3 / BDR 10.255.0.4"
+      ignore_errors: true
+
+- name: "Prueba 5 | Redistribucion EIGRP -> OSPF vista en HQ-R1"
+  hosts: HQ-R1
+  gather_facts: false
+  tasks:
+    - name: Ruta de la sucursal
+      cisco.ios.ios_command:
+        commands: show ip route 10.3.0.0
+      register: r103
+
+    - name: O E2 10.3.0.0/16 con tag 100
+      ansible.builtin.assert:
+        that:
+          - r103.stdout[0] is search('Known via "ospf 1"')
+          - r103.stdout[0] is search('extern 2')
+          - r103.stdout[0] is search('[Tt]ag 100')
+        fail_msg: "10.3.0.0/16 no llega como O E2 tag 100 a HQ-R1"
+        success_msg: "10.3.0.0/16 llega como O E2 con tag 100"
+      ignore_errors: true
+
+- name: "Pruebas 4-5 | EIGRP y ruta por defecto en la sucursal"
+  hosts: branch
+  gather_facts: false
+  tasks:
+    - name: Vecinos y rutas EIGRP
+      cisco.ios.ios_command:
+        commands:
+          - show ip eigrp neighbors
+          - show ip route eigrp
+      register: eig
+
+    - name: Vecino 10.9.2.1 y D*EX 0.0.0.0/0
+      ansible.builtin.assert:
+        that:
+          - eig.stdout[0] is search('10\.9\.2\.1')
+          - eig.stdout[1] is search('D\*EX\s+0\.0\.0\.0/0')
+          - eig.stdout[1] is search('D EX\s+10\.')
+        fail_msg: "EIGRP o la ruta por defecto no estan bien en BR1"
+        success_msg: "Vecino 10.9.2.1 activo; D*EX 0.0.0.0/0 y D EX del HQ presentes"
+      ignore_errors: true
+
+- name: "Pruebas 3, 6, 7 y 9 | OSPF, BGP y NAT en los EDGE"
+  hosts: edge
+  gather_facts: false
+  tasks:
+    - name: Estado de OSPF, BGP y rutas
+      community.routeros.command:
+        commands:
+          - /routing ospf neighbor print count-only where state="Full"
+          - /routing bgp peer print count-only where established
+          - /ip route print terse where ospf
+          - /ip route print detail where dst-address=0.0.0.0/0 active
+          - /routing bgp advertisements print where peer={{ bgp_peer.name }}
+      register: ros
+      changed_when: false
+      # Solo lee (print). routeros.command no soporta --check: sin esto se salta y las pruebas quedan sin datos
+      check_mode: false
+
+    - name: "Prueba 3 y 6 | OSPF FULL con HQ-R1/HQ-R2, resumenes y 2 sesiones BGP"
+      ansible.builtin.assert:
+        that:
+          - ros.stdout[0] | trim | int >= 2
+          - ros.stdout[1] | trim | int == 2
+          - ros.stdout[2] is search('10\.1\.0\.0/16')
+          - ros.stdout[2] is search('10\.2\.0\.0/16')
+          - ros.stdout[2] is not search('10\.1\.10\.0/24')
+        fail_msg: "{{ inventory_hostname }}: OSPF FULL={{ ros.stdout[0] | trim }}, BGP establecidas={{ ros.stdout[1] | trim }}"
+        success_msg: "OSPF FULL={{ ros.stdout[0] | trim }}, BGP establecidas={{ ros.stdout[1] | trim }}, solo O IA /16"
+      ignore_errors: true
+
+    - name: "Prueba 7 | EDGE1 sale por ISP-A con local-pref 200"
+      ansible.builtin.assert:
+        that:
+          - ros.stdout[3] is search('198\.51\.100\.1')
+          - ros.stdout[3] is search('bgp-local-pref=200')
+        fail_msg: "La ruta por defecto de EDGE1 no es la de ISP-A con local-pref 200"
+        success_msg: "0.0.0.0/0 via 198.51.100.1 con local-pref 200"
+      ignore_errors: true
+      when: inventory_hostname == 'EDGE1'
+
+    - name: "Prueba 8 | Cada EDGE anuncia a su ISP solo el /24 y su /25"
+      ansible.builtin.assert:
+        that:
+          - ros.stdout[4] is search('198\.18\.100\.0/24')
+          - ros.stdout[4] is search(own_prefix | regex_escape)
+          # todo prefijo anunciado debe estar dentro de 198.18.100.0/24 (nada privado)
+          - ros.stdout[4] | regex_findall('\d+\.\d+\.\d+\.\d+/\d+') | reject('match', '198\.18\.100\.') | list | length == 0
+        fail_msg: "Anuncios BGP incorrectos en {{ inventory_hostname }}"
+        success_msg: "Anuncia {{ public_block }} y {{ own_prefix }}"
+      ignore_errors: true
+
+- name: "Pruebas 10-11 | Acceso a Internet desde HQ y sucursal"
+  hosts: hq:branch
+  gather_facts: false
+  vars:
+    src_if:
+      HQ-R1: GigabitEthernet0/0/1.10
+      HQ-R2: GigabitEthernet0/0/1.30
+      BR1: GigabitEthernet0/1.50
+  tasks:
+    - name: Ping a Internet simulado (ISP-A, ISP-B) y 8.8.8.8
+      cisco.ios.ios_command:
+        commands:
+          - "ping {{ item }} source {{ src_if[inventory_hostname] }} repeat 5"
+      register: png
+      loop: [8.8.8.8, 192.0.2.1, 203.0.113.1]
+
+    - name: Al menos 80 % de respuestas
+      ansible.builtin.assert:
+        that: item.stdout[0] is search('Success rate is (8\d|9\d|100) percent')
+        fail_msg: '{{ inventory_hostname }} -> {{ item.item }}: {{ item.stdout[0] | regex_search("Success rate is \d+ percent") }}'
+        success_msg: '{{ inventory_hostname }} -> {{ item.item }}: {{ item.stdout[0] | regex_search("Success rate is \d+ percent") }}'
+      ignore_errors: true
+      loop: "{{ png.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: "Prueba 11 | Traceroute desde la sucursal"
+      cisco.ios.ios_command:
+        commands: traceroute 192.0.2.1 source 10.3.50.1 numeric timeout 1 ttl 1 6
+      register: trc
+      when: inventory_hostname == 'BR1'
+
+    - name: Camino BR1 -> HQ-R2 -> EDGE1 -> ISP-A
+      ansible.builtin.assert:
+        that:
+          - trc.stdout[0] is search('10\.9\.2\.1')
+          - trc.stdout[0] is search('10\.0\.0\.1 ')
+          - trc.stdout[0] is search('198\.51\.100\.1 ')
+        fail_msg: "El camino desde la sucursal no es BR1 -> HQ-R2 -> EDGE1 -> ISP-A"
+        success_msg: "BR1 -> HQ-R2 (10.9.2.1) -> EDGE1 (10.0.0.1) -> ISP-A (198.51.100.1)"
+      ignore_errors: true
+      when: inventory_hostname == 'BR1'
+
+- name: "Capa 2 | VLAN y troncales con nativa 999"
+  hosts: switches
+  gather_facts: false
+  tasks:
+    - name: VLAN y troncales
+      cisco.ios.ios_command:
+        commands:
+          - show vlan brief
+          - show interfaces trunk
+      register: l2
+
+    - name: VLAN del switch activas y troncal con nativa 999
+      ansible.builtin.assert:
+        that:
+          - switch_vlans | map(attribute='vlan_id') | map('string') | select('in', l2.stdout[0]) | list | length == switch_vlans | length
+          - (trunk_ports | length == 0) or (l2.stdout[1] is search('\s999\s'))
+        fail_msg: "Capa 2 incompleta en {{ inventory_hostname }}"
+        success_msg: "VLAN {{ switch_vlans | map(attribute='vlan_id') | join(', ') }} OK"
+      ignore_errors: true
+
+- name: "Prueba 13 | NTP (informativo: depende de que SRV-SYSLOG/NTP este encendido)"
+  hosts: ios
+  gather_facts: false
+  tasks:
+    - name: Asociaciones NTP
+      cisco.ios.ios_command:
+        commands: show ntp associations
+      register: ntp
+
+    - name: Estado NTP
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}:
+          {{ 'SINCRONIZADO con ' ~ ntp_server if ntp.stdout[0] is search('\*~?' ~ (ntp_server | regex_escape))
+             else 'configurado, SIN sincronizar (revisar que 10.2.30.10 responda)' }}

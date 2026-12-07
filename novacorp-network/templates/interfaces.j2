@@ -1,0 +1,22 @@
+{# Interfaces L3: Loopback0, enlaces y subinterfaces 802.1Q (doc 9.2).
+   El "no shutdown" lo hace ios_interfaces (enabled: true) porque no aparece en el running-config. #}
+{% for i in interfaces | default([]) %}
+interface {{ i.name }}
+{% if i.description is defined %}
+ description {{ i.description }}
+{% endif %}
+{% if i.dot1q is defined %}
+ encapsulation dot1Q {{ i.dot1q }}{{ ' native' if i.native | default(false) else '' }}
+{% endif %}
+{% if i.ip is defined %}
+ ip address {{ i.ip }}
+{% endif %}
+{% if i.acl_in is defined %}
+ ip access-group {{ i.acl_in }} in
+{% endif %}
+{% endfor %}
+{% if mgmt_svi is defined %}
+interface {{ mgmt_svi.name }}
+ description {{ mgmt_svi.description }}
+ ip address {{ mgmt_svi.ip }}
+{% endif %}

@@ -1,0 +1,6 @@
+---
+- name: NAT con sobrecarga y reglas FORWARD en EDGE
+  ansible.builtin.include_role:
+    name: routeros
+  vars:
+    ros_template: nat

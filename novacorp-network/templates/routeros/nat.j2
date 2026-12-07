@@ -1,0 +1,8 @@
+{% import '_macros.j2' as m %}
+{{ m.add('NAT con sobrecarga ' ~ nat_pool, '/ip firewall nat', 'comment="NAT overload pool ' ~ inventory_hostname ~ '"', 'chain=srcnat src-address=' ~ nat_source ~ ' out-interface-list=IXP action=src-nat to-addresses=' ~ nat_pool ~ ' comment="NAT overload pool ' ~ inventory_hostname ~ '"') }}
+{% set B = 'FWD: drop all' %}
+{{ m.add('FWD: established', '/ip firewall filter', 'comment="FWD: established"', 'chain=forward connection-state=established,related,untracked action=accept comment="FWD: established"', B) }}
+{{ m.add('FWD: invalid', '/ip firewall filter', 'comment="FWD: invalid"', 'chain=forward connection-state=invalid action=drop comment="FWD: invalid"', B) }}
+{{ m.add('FWD: inside a IXP (NAT)', '/ip firewall filter', 'comment="FWD: inside a IXP (NAT)"', 'chain=forward in-interface-list=BACKBONE out-interface-list=IXP src-address=' ~ nat_source ~ ' action=accept comment="FWD: inside a IXP (NAT)"', B) }}
+{{ m.add('FWD: hairpin al otro EDGE', '/ip firewall filter', 'comment="FWD: hairpin al otro EDGE (failover)"', 'chain=forward in-interface-list=BACKBONE out-interface-list=BACKBONE action=accept comment="FWD: hairpin al otro EDGE (failover)"', B) }}
+{{ m.add('FWD: drop all', '/ip firewall filter', 'comment="FWD: drop all"', 'chain=forward action=drop comment="FWD: drop all"') }}

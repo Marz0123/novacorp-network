@@ -1,0 +1,7 @@
+---
+# Fase 3 - OSPF multiarea (Equipo 2) y OSPF de los EDGE (Equipo 4)
+- name: Configurar OSPF en HQ y borde
+  hosts: hq:edge
+  gather_facts: false
+  roles:
+    - ospf

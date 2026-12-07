@@ -1,0 +1,14 @@
+---
+ansible_connection: ansible.netcommon.network_cli
+ansible_network_os: community.routeros.routeros
+# "+cet511w4098h": sin colores, sin autodeteccion de terminal, 511x4098 (evita cortes de linea)
+ansible_user: admin+cet511w4098h
+ansible_password: "{{ vault_routeros_password }}"
+ansible_command_timeout: 90
+
+ospf_area: backbone
+nat_source: 10.0.0.0/8
+# Acceso de laboratorio 192.168.88.0/24 por ether5 (Winbox de rescate).
+# true = se conserva; false = se elimina IP, lista y reglas TEMP (doc: retirar en la integracion)
+# Retirado: la gestion de los EDGE es solo por SSH desde 10.1.99.0/24.
+edge_lab_access: false

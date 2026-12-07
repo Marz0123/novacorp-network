@@ -1,0 +1,7 @@
+---
+# Guarda en startup-config solo si algo cambio en esta corrida.
+# (save_when: modified compara running contra startup, y en los switches la linea
+#  "ntp clock-period" cambia sola: guardaria y reportaria cambio en cada corrida)
+- name: guardar configuracion
+  cisco.ios.ios_config:
+    save_when: always

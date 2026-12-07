@@ -1,0 +1,13 @@
+---
+# Fase 3 - EIGRP AS 100 y redistribucion mutua con etiquetas (Equipos 2 y 3)
+- name: EIGRP en HQ-R2 y BR1
+  hosts: HQ-R2:branch
+  gather_facts: false
+  roles:
+    - eigrp
+
+- name: DHCP y QoS de la sucursal
+  hosts: branch
+  gather_facts: false
+  roles:
+    - branch

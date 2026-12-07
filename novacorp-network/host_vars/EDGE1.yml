@@ -1,0 +1,19 @@
+---
+# EDGE1 - MikroTik hEX PoE RB960PGS - Equipo 4 - salida principal (ISP-A)
+router_id: 10.255.0.1
+ixp_address: 198.51.100.11/24
+backbone_address: 10.0.0.1/24
+ospf_default_metric: 10          # E1 metrica 10: preferido sobre EDGE2 (20)
+
+bgp_peer:
+  name: ISP-A
+  address: 198.51.100.1
+  asn: 65001
+  chain_in: ISPA-IN
+  chain_out: ISPA-OUT
+ibgp_peer: {name: EDGE2-iBGP, address: 10.255.0.2}
+own_prefix: 198.18.100.0/25
+# Politica (doc 9.3): local-preference 200 a todo lo que llega de ISP-A
+in_policy: {comment: "IN: local-pref 200 (doc 9.3)", extra: "set-bgp-local-pref=200"}
+out_aggregate: {comment: "OUT: /24 agregado", extra: ""}
+nat_pool: 198.18.100.10-198.18.100.20

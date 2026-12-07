@@ -1,0 +1,49 @@
+---
+# BGP de ISP-A / ISP-B (Equipo 1, doc 9.3 y 13). Usar con inventory_isp.yml desde PC-ISP.
+# NO PROBADO por el Equipo 5 (sin acceso a los ISP). Ejecutar primero con --check --diff.
+# Las contrasenas MD5 se muestran cifradas ("password 7 ...") en el running-config, por eso
+# solo se configuran cuando el vecino todavia no tiene una (tarea aparte, idempotente).
+- name: BGP de los proveedores
+  hosts: isp
+  gather_facts: false
+  tasks:
+    - name: Vecinos (remote-as y descripcion)
+      cisco.ios.ios_config:
+        parents: "router bgp {{ bgp_asn }}"
+        lines:
+          - "bgp router-id {{ router_id }}"
+          - "bgp log-neighbor-changes"
+          - "neighbor {{ item.ip }} remote-as {{ item.asn }}"
+          - "neighbor {{ item.ip }} description {{ item.desc }}"
+      loop: "{{ bgp_neighbors }}"
+      loop_control:
+        label: "{{ item.desc }}"
+
+    - name: Familia IPv4 (activate, default-originate y redes propias)
+      cisco.ios.ios_config:
+        parents: ["router bgp {{ bgp_asn }}", "address-family ipv4"]
+        lines: >-
+          {{ (bgp_networks | map('regex_replace', '^', 'network ') | list)
+             + (bgp_neighbors | map(attribute='ip') | map('regex_replace', '^', 'neighbor ')
+                | map('regex_replace', '$', ' activate') | list)
+             + (bgp_neighbors | selectattr('default_originate', 'defined') | map(attribute='ip')
+                | map('regex_replace', '^', 'neighbor ') | map('regex_replace', '$', ' default-originate') | list) }}
+
+    - name: Revisar que vecinos ya tienen contrasena
+      cisco.ios.ios_command:
+        commands: "show running-config | section router bgp"
+      register: bgp_run
+
+    - name: Contrasena MD5 en vecinos que no la tienen
+      cisco.ios.ios_config:
+        parents: "router bgp {{ bgp_asn }}"
+        lines: ["neighbor {{ item.ip }} password {{ vault_ebgp_md5 }}"]
+      loop: "{{ bgp_neighbors }}"
+      loop_control:
+        label: "{{ item.desc }}"
+      when: "('neighbor ' ~ item.ip ~ ' password') not in bgp_run.stdout[0]"
+      no_log: true
+
+    - name: Guardar
+      cisco.ios.ios_config:
+        save_when: modified

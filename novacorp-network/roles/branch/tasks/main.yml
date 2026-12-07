@@ -1,0 +1,20 @@
+---
+- name: ACL de QoS (trafico de gestion)
+  cisco.ios.ios_acls:
+    config:
+      - afi: ipv4
+        acls: "{{ extra_acls | selectattr('name', 'equalto', 'BR_QOS_GESTION') | list }}"
+    state: merged
+  notify: guardar configuracion
+
+- name: DHCP y QoS de la sucursal (branch.j2)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: branch.j2
+
+- name: Politica QoS de salida hacia HQ-R2
+  cisco.ios.ios_config:
+    parents: "interface {{ qos_service_policy.interface }}"
+    lines: ["{{ qos_service_policy.line }}"]
+  notify: guardar configuracion

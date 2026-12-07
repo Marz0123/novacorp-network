@@ -1,0 +1,18 @@
+{# Plantilla base comun Cisco (doc 13, Equipo 5). Las lineas se escriben tal como
+   las muestra cada IOS en su running-config para que la segunda corrida de changed=0. #}
+hostname {{ inventory_hostname }}
+{{ domain_line }}
+{{ no_lookup_line }}
+service password-encryption
+service timestamps debug datetime msec localtime show-timezone
+service timestamps log datetime msec localtime show-timezone
+ip ssh version 2
+{% if ssh_rsa_label is defined %}
+ip ssh rsa keypair-name {{ ssh_rsa_label }}
+{% endif %}
+no ip http server
+no ip http secure-server
+{{ timezone_line }}
+{% if default_gateway is defined %}
+ip default-gateway {{ default_gateway }}
+{% endif %}

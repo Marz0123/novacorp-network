@@ -1,0 +1,61 @@
+---
+# ===================== Cisco IOS / IOS XE =====================
+- name: ACL de gestion (VTY-SSH, SNMP-MGMT) y ACL propias del equipo
+  cisco.ios.ios_acls:
+    config:
+      - afi: ipv4
+        acls: "{{ mgmt_acls + (extra_acls | default([])) }}"
+    state: merged
+  vars:
+    # IOS XE 17 muestra numeros de secuencia en el running-config; IOS 15 (switches, BR1) no.
+    # Se escriben igual que los muestra cada equipo para que la segunda corrida de changed=0.
+    _seq: "{{ acl_sequences | default(false) }}"
+    mgmt_acls:
+      - name: VTY-SSH
+        acl_type: standard
+        aces: "{{ [{'sequence': 10, 'grant': 'permit', 'source': {'address': mgmt_network, 'wildcard_bits': mgmt_wildcard}},
+                   {'sequence': 20, 'grant': 'deny', 'source': {'any': true}, 'log': {'set': true}}]
+                  if _seq else
+                  [{'grant': 'permit', 'source': {'address': mgmt_network, 'wildcard_bits': mgmt_wildcard}},
+                   {'grant': 'deny', 'source': {'any': true}, 'log': {'set': true}}] }}"
+      - name: "{{ snmp.acl }}"
+        acl_type: standard
+        aces: "{{ [{'sequence': 10, 'grant': 'permit', 'source': {'address': mgmt_network, 'wildcard_bits': mgmt_wildcard}}]
+                  if _seq else
+                  [{'grant': 'permit', 'source': {'address': mgmt_network, 'wildcard_bits': mgmt_wildcard}}] }}"
+  when: ansible_network_os == 'cisco.ios.ios'
+  notify: guardar configuracion
+
+- name: NTP, Syslog, grupo SNMPv3 y VTY solo SSH desde gestion (services.j2)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: services.j2
+  when: ansible_network_os == 'cisco.ios.ios'
+
+# El usuario SNMPv3 no aparece en el running-config: se revisa con "show snmp user"
+- name: Revisar usuario SNMPv3
+  cisco.ios.ios_command:
+    commands: show snmp user
+  register: _snmp_users
+  # Sin ninguna linea snmp-server el equipo responde "%SNMP agent not enabled" (cuenta como "falta")
+  failed_when: false
+  when: ansible_network_os == 'cisco.ios.ios'
+
+- name: Usuario SNMPv3 authPriv (SHA + AES 128) si falta
+  cisco.ios.ios_config:
+    lines:
+      - "snmp-server user {{ snmp.user }} {{ snmp.group }} v3 auth sha {{ vault_snmp_auth }} priv aes 128 {{ vault_snmp_priv }}"
+  when:
+    - ansible_network_os == 'cisco.ios.ios'
+    - "('User name: ' ~ snmp.user) not in (_snmp_users.stdout | default(['']) | first)"
+  notify: guardar configuracion
+  no_log: true
+
+# ===================== MikroTik (EDGE) =====================
+- name: Servicios y firewall de entrada en EDGE (NTP, Syslog, SNMPv3, SSH)
+  ansible.builtin.include_role:
+    name: routeros
+  vars:
+    ros_template: services
+  when: ansible_network_os == 'community.routeros.routeros'

@@ -1,0 +1,22 @@
+---
+# Valores comunes de NovaCorp (doc 9 y 11)
+domain_name: novacorp.lab
+mgmt_network: 10.1.99.0          # SSH/SNMP solo desde aqui (doc 10)
+mgmt_wildcard: 0.0.0.255
+mgmt_prefix: 10.1.99.0/24
+ntp_server: 10.2.30.10
+syslog_server: 10.2.30.10
+timezone_line: clock timezone CST -6 0
+banner_text: ACCESO EXCLUSIVO A PERSONAL AUTORIZADO - NOVACORP
+native_vlan: 999
+
+snmp:
+  group: NOVACORP
+  user: novacorp-v3
+  acl: SNMP-MGMT
+  contact: NOC NovaCorp
+  location: Laboratorio NovaCorp
+
+# BGP (doc 9.3)
+bgp_asn: 65100
+public_block: 198.18.100.0/24

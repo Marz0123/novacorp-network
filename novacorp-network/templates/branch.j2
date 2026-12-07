@@ -1,0 +1,11 @@
+{# Sucursal (doc 13, Equipo 3): DHCP para VLAN 50/60 y QoS que prioriza SSH/SNMP hacia HQ-R2 #}
+{% for e in dhcp.excluded %}
+ip dhcp excluded-address {{ e }}
+{% endfor %}
+{% for p in dhcp.pools %}
+ip dhcp pool {{ p.name }}
+ network {{ p.network }}
+ default-router {{ p.router }}
+ dns-server {{ p.dns }}
+{% endfor %}
+{{ qos_config }}

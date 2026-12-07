@@ -1,0 +1,37 @@
+---
+# Inventario de los ISP (Equipo 1). Se ejecuta DESDE PC-ISP (198.51.100.50), no desde PC-ANSIBLE:
+#   ansible-playbook -i inventory_isp.yml playbooks/isp_bgp.yml --check --diff
+# Credenciales: agregar vault_isp_password al Vault (ansible-vault edit group_vars/all/vault.yml).
+# NO PROBADO por el Equipo 5: desde PC-ANSIBLE no hay acceso a los ISP ni se conocen sus credenciales.
+all:
+  vars:
+    ansible_connection: ansible.netcommon.network_cli
+    ansible_network_os: cisco.ios.ios
+    ansible_user: admin
+    ansible_password: "{{ vault_isp_password }}"
+    ansible_become: true
+    ansible_become_method: enable
+    ansible_become_password: "{{ vault_isp_password }}"
+  children:
+    isp:
+      hosts:
+        ISP-A:
+          ansible_host: 198.51.100.1
+          bgp_asn: 65001
+          router_id: 192.0.2.1
+          bgp_networks: [192.0.2.0]
+          bgp_neighbors:
+            - {ip: 198.51.100.2, asn: 65002, desc: ISP-B, default_originate: true}
+            - {ip: 198.51.100.11, asn: 65100, desc: EDGE1-NovaCorp, default_originate: true}
+        ISP-B:
+          ansible_host: 198.51.100.2
+          bgp_asn: 65002
+          router_id: 203.0.113.1
+          bgp_networks: [203.0.113.0]
+          bgp_neighbors:
+            - {ip: 198.51.100.1, asn: 65001, desc: ISP-A}
+            - {ip: 198.51.100.12, asn: 65100, desc: EDGE2-NovaCorp}
+    isp_switches:
+      hosts:
+        SW-ISP:
+          ansible_host: 198.51.100.5

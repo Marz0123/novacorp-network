@@ -1,0 +1,19 @@
+---
+# EDGE2 - MikroTik hEX PoE RB960PGS - Equipo 4 - salida de respaldo (ISP-B)
+router_id: 10.255.0.2
+ixp_address: 198.51.100.12/24
+backbone_address: 10.0.0.2/24
+ospf_default_metric: 20
+
+bgp_peer:
+  name: ISP-B
+  address: 198.51.100.2
+  asn: 65002
+  chain_in: ISPB-IN
+  chain_out: ISPB-OUT
+ibgp_peer: {name: EDGE1-iBGP, address: 10.255.0.1}
+own_prefix: 198.18.100.128/25
+in_policy: {comment: "IN: resto", extra: ""}
+# Politica (doc 9.3): AS-path prepend x3 en el /24 hacia ISP-B
+out_aggregate: {comment: "OUT: /24 con prepend x3", extra: "set-bgp-prepend=3"}
+nat_pool: 198.18.100.138-198.18.100.148

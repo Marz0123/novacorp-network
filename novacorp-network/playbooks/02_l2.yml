@@ -1,0 +1,8 @@
+---
+# Fase 2 - Capa 2 (Equipo 5): VLAN, RSTP, troncales, acceso seguro, puertos sin uso
+- name: Capa 2 de los switches
+  hosts: switches
+  gather_facts: false
+  roles:
+    - vlans
+    - l2_security

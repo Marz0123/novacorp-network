@@ -1,0 +1,27 @@
+{% import '_macros.j2' as m %}
+{% set h = inventory_hostname %}
+{% set hl = inventory_hostname | lower %}
+{{ m.set('PoE apagado en todos los puertos', '[:len [/interface ethernet poe find where poe-out!=off]] > 0', '/interface ethernet poe set [find] poe-out=off') }}
+{{ m.set('Respaldo binario previo', '[:len [/file find where name="pre-novacorp-' ~ hl ~ '.backup"]] = 0', '/system backup save name=pre-novacorp-' ~ hl ~ ' password=' ~ vault_routeros_backup_password) }}
+{{ m.set('Export previo', '[:len [/file find where name="pre-novacorp-' ~ hl ~ '.rsc"]] = 0', '/export file=pre-novacorp-' ~ hl) }}
+{{ m.set('Identidad ' ~ h, '[/system identity get name] != "' ~ h ~ '"', '/system identity set name=' ~ h) }}
+{{ m.always('Contrasena de admin (Vault)', '/user set [find where name=admin] password="' ~ vault_routeros_password ~ '"') }}
+{{ m.set('Nota de inicio', '[/system note get note] != "NovaCorp ' ~ h ~ ' Equipo 4"', '/system note set show-at-login=yes note="NovaCorp ' ~ h ~ ' Equipo 4"') }}
+{{ m.set('Zona horaria', '[/system clock get time-zone-name] != "America/Mexico_City"', '/system clock set time-zone-autodetect=no time-zone-name=America/Mexico_City') }}
+{{ m.set('Comentario ether1 (IXP)', '[/interface ethernet get [find default-name=ether1] comment] != "IXP VLAN200 - hacia SW-ISP (FastEthernet)"', '/interface ethernet set [find default-name=ether1] comment="IXP VLAN200 - hacia SW-ISP (FastEthernet)"') }}
+{{ m.set('Comentario ether2 (backbone)', '[/interface ethernet get [find default-name=ether2] comment] != "BACKBONE VLAN100 - hacia SW-CORE (FastEthernet)"', '/interface ethernet set [find default-name=ether2] comment="BACKBONE VLAN100 - hacia SW-CORE (FastEthernet)"') }}
+{{ m.add('Bridge Loopback0', '/interface bridge', 'name=Loopback0', 'name=Loopback0 comment="Loopback0 ' ~ h ~ '"') }}
+{{ m.add('Lista MGMT', '/interface list', 'name=MGMT', 'name=MGMT') }}
+{{ m.add('Lista IXP', '/interface list', 'name=IXP', 'name=IXP') }}
+{{ m.add('Lista BACKBONE', '/interface list', 'name=BACKBONE', 'name=BACKBONE') }}
+{{ m.add('ether1 en lista IXP', '/interface list member', 'list=IXP interface=ether1', 'list=IXP interface=ether1') }}
+{{ m.add('ether2 en lista BACKBONE', '/interface list member', 'list=BACKBONE interface=ether2', 'list=BACKBONE interface=ether2') }}
+{{ m.add('ether5 en lista MGMT', '/interface list member', 'list=MGMT interface=ether5', 'list=MGMT interface=ether5') }}
+{{ m.add('IP Loopback0 ' ~ router_id, '/ip address', 'interface=Loopback0', 'address=' ~ router_id ~ '/32 interface=Loopback0 comment=Lo0') }}
+{{ m.add('IP IXP ' ~ ixp_address, '/ip address', 'interface=ether1', 'address=' ~ ixp_address ~ ' interface=ether1 comment=IXP') }}
+{{ m.add('IP backbone ' ~ backbone_address, '/ip address', 'interface=ether2', 'address=' ~ backbone_address ~ ' interface=ether2 comment="Backbone OSPF area 0"') }}
+{% if edge_lab_access %}
+{{ m.set('Comentario ether5 (MGMT TEMPORAL)', '[/interface ethernet get [find default-name=ether5] comment] != "MGMT TEMPORAL"', '/interface ethernet set [find default-name=ether5] comment="MGMT TEMPORAL"') }}
+{% else %}
+{{ m.remove('Retirar IP TEMP 192.168.88.1 de ether5', '/ip address', 'interface=ether5') }}
+{% endif %}

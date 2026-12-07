@@ -1,0 +1,26 @@
+---
+- name: Route-maps de redistribucion con etiquetas
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: route_maps.j2
+  when: route_maps is defined
+
+- name: Aplicar EIGRP desde plantilla (eigrp.j2)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: eigrp.j2
+
+- name: Resumen EIGRP por interfaz
+  cisco.ios.ios_config:
+    parents: "interface {{ item.interface }}"
+    lines: ["{{ item.line }}"]
+  loop: "{{ eigrp.summaries | default([]) }}"
+  notify: guardar configuracion
+
+- name: Rutas estaticas
+  cisco.ios.ios_config:
+    lines: "{{ static_routes }}"
+  when: static_routes is defined
+  notify: guardar configuracion

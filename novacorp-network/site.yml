@@ -1,0 +1,13 @@
+---
+# NovaCorp - ejecuta todo en orden (doc 11.1). Segunda corrida: changed=0 y failed=0.
+#   ansible-playbook site.yml --check --diff     # ver que cambiaria, sin tocar nada
+#   ansible-playbook site.yml                    # aplicar
+#   ansible-playbook site.yml --limit HQ-R1      # un solo equipo
+- import_playbook: playbooks/01_base.yml
+- import_playbook: playbooks/02_l2.yml
+- import_playbook: playbooks/03_ospf.yml
+- import_playbook: playbooks/04_eigrp.yml
+- import_playbook: playbooks/05_bgp_nat.yml
+- import_playbook: playbooks/06_services.yml
+- import_playbook: playbooks/07_verify.yml
+- import_playbook: playbooks/08_backup.yml

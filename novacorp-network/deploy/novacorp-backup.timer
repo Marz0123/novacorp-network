@@ -1,0 +1,15 @@
+# Corre el respaldo todos los días a las 02:00 hora de México (la zona va escrita para no depender de la del servidor). Si el servidor estaba apagado a esa hora, lo corre al encender.
+# Instalación:
+#   sudo cp deploy/novacorp-backup.service deploy/novacorp-backup.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now novacorp-backup.timer
+# Ver: systemctl list-timers novacorp-backup.timer   |   journalctl -u novacorp-backup
+[Unit]
+Description=NovaCorp - respaldo diario a las 02:00
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 America/Mexico_City
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

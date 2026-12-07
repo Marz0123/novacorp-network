@@ -1,0 +1,8 @@
+---
+# RSTP, troncales, puertos de acceso (PortFast, BPDU Guard, port-security max 2)
+# y puertos sin uso apagados. Una sola plantilla por switch: un solo diff por equipo.
+- name: Capa 2 desde plantilla (l2.j2)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: l2.j2

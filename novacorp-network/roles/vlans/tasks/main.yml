@@ -1,0 +1,6 @@
+---
+- name: Crear y nombrar las VLAN del switch
+  cisco.ios.ios_vlans:
+    config: "{{ switch_vlans }}"
+    state: merged
+  notify: guardar configuracion

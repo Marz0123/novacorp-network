@@ -1,0 +1,16 @@
+{# OSPF multiarea (doc 9.3 y ejemplo 11.3) #}
+router ospf {{ ospf.process }}
+ router-id {{ router_id }}
+ passive-interface default
+{% for i in ospf.active_interfaces %}
+ no passive-interface {{ i }}
+{% endfor %}
+{% for n in ospf.networks %}
+ network {{ n.net }} {{ n.wild }} area {{ n.area }}
+{% endfor %}
+{% for r in ospf.area_ranges | default([]) %}
+ area {{ r.area }} range {{ r.net }} {{ r.mask }}
+{% endfor %}
+{% for r in ospf.redistribute | default([]) %}
+ {{ r }}
+{% endfor %}

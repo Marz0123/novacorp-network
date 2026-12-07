@@ -1,0 +1,29 @@
+---
+# NovaCorp - inventario de la empresa (doc 11.2)
+# Los ISP van en inventory_isp.yml (Equipo 1, se ejecuta desde PC-ISP).
+all:
+  children:
+    routers:
+      children:
+        edge:               # MikroTik hEX PoE, RouterOS 6.48.6 (Equipo 4)
+          hosts:
+            EDGE1: {ansible_host: 10.255.0.1}
+            EDGE2: {ansible_host: 10.255.0.2}
+        hq:                 # C8200L, IOS XE 17.6 (Equipo 2)
+          hosts:
+            HQ-R1: {ansible_host: 10.255.0.3}
+            HQ-R2: {ansible_host: 10.255.0.4}
+        branch:             # Cisco 1941, IOS 15.4 (Equipo 3)
+          hosts:
+            BR1: {ansible_host: 10.255.0.5}
+    switches:               # Equipo 5
+      hosts:
+        SW-CORE: {ansible_host: 10.0.0.11}
+        SW-HQ1: {ansible_host: 10.1.99.11}
+        SW-HQ2: {ansible_host: 10.2.99.11}
+        SW-BR: {ansible_host: 10.3.99.11}
+    ios:                    # todo lo que es Cisco IOS / IOS XE
+      children:
+        hq:
+        branch:
+        switches:

@@ -1,0 +1,7 @@
+---
+# Fase 1 - Plantilla base e interfaces en todos los equipos (Cisco y MikroTik)
+- name: Configuracion base e interfaces
+  hosts: routers:switches
+  gather_facts: false
+  roles:
+    - base

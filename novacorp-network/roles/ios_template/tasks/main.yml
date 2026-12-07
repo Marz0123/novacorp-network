@@ -1,0 +1,28 @@
+---
+# Renderiza templates/<tpl> y lo aplica con ios_config.
+# Por que en dos pasos: con ansible-core 2.19+ el "src:" de ios_config (ansible.netcommon 8.x)
+# ya no evalua el Jinja2 del archivo (lo trata como texto no confiable) y mandaria las
+# llaves {{ }} literales al equipo. Se renderiza antes con el modulo template.
+- name: Carpeta de plantillas renderizadas
+  ansible.builtin.file:
+    path: "{{ inventory_dir }}/.rendered"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  run_once: true
+  check_mode: false
+  changed_when: false
+
+- name: "Renderizar {{ tpl }}"
+  ansible.builtin.template:
+    src: "{{ inventory_dir }}/templates/{{ tpl }}"
+    dest: "{{ inventory_dir }}/.rendered/{{ inventory_hostname }}_{{ tpl | replace('.j2', '.cfg') }}"
+    mode: "0600"
+  delegate_to: localhost
+  check_mode: false
+  changed_when: false
+
+- name: "Aplicar {{ tpl }}"
+  cisco.ios.ios_config:
+    src: "{{ inventory_dir }}/.rendered/{{ inventory_hostname }}_{{ tpl | replace('.j2', '.cfg') }}"
+  notify: guardar configuracion

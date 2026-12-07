@@ -1,0 +1,21 @@
+# Arranque automático del panel web NOC (noc_dashboard.py) en PC-ANSIBLE.
+# Instalación:
+#   sudo cp deploy/novacorp-noc.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now novacorp-noc
+# La contraseña de la página se lee de ~/.noc_web_pass del usuario redcell.
+[Unit]
+Description=NovaCorp NOC - panel web de monitoreo de la red
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=redcell
+WorkingDirectory=/home/redcell/novacorp-network
+ExecStart=/usr/bin/python3 /home/redcell/novacorp-network/noc_dashboard.py --port 8088
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

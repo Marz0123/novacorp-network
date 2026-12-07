@@ -1,0 +1,46 @@
+{% import '_macros.j2' as m %}
+{# ---------- NTP, Syslog, SNMPv3 ---------- #}
+{{ m.set('Cliente NTP ' ~ ntp_server, '[/system ntp client get enabled] != true || [/system ntp client get primary-ntp] != ' ~ ntp_server, '/system ntp client set enabled=yes primary-ntp=' ~ ntp_server) }}
+{{ m.add('Accion syslog remota', '/system logging action', 'name=SYSLOGNOVACORP', 'name=SYSLOGNOVACORP target=remote remote=' ~ syslog_server ~ ' remote-port=514 src-address=' ~ router_id ~ ' syslog-facility=local7 bsd-syslog=no') }}
+{% for t in ['info', 'warning', 'error', 'critical'] %}
+{{ m.add('Syslog ' ~ t, '/system logging', 'action=SYSLOGNOVACORP topics~"' ~ t ~ '"', 'topics=' ~ t ~ ' action=SYSLOGNOVACORP') }}
+{% endfor %}
+{{ m.set('SNMP activo', '[/snmp get enabled] != true || [/snmp get contact] != "' ~ snmp.contact ~ '" || [/snmp get location] != "' ~ snmp.location ~ '"', '/snmp set enabled=yes contact="' ~ snmp.contact ~ '" location="' ~ snmp.location ~ '" trap-version=3') }}
+{{ m.add('Usuario SNMPv3 authPriv', '/snmp community', 'name=' ~ snmp.user, 'name=' ~ snmp.user ~ ' security=private authentication-protocol=SHA1 encryption-protocol=AES addresses=' ~ mgmt_prefix ~ ' read-access=yes write-access=no authentication-password="' ~ vault_snmp_auth ~ '" encryption-password="' ~ vault_snmp_priv ~ '"') }}
+{{ m.always('Claves SNMPv3 (Vault)', '/snmp community set [find name=' ~ snmp.user ~ '] authentication-password="' ~ vault_snmp_auth ~ '" encryption-password="' ~ vault_snmp_priv ~ '"') }}
+{{ m.set('Comunidad public deshabilitada', '[/snmp community get [find default=yes] read-access] = true', '/snmp community set [find default=yes] addresses=127.0.0.1/32 read-access=no') }}
+{# ---------- Servicios y SSH (doc 10) ---------- #}
+{% for s in ['telnet', 'ftp', 'www', 'www-ssl', 'api', 'api-ssl'] %}
+{{ m.set('Servicio ' ~ s ~ ' deshabilitado', '[/ip service get ' ~ s ~ ' disabled] = false', '/ip service set ' ~ s ~ ' disabled=yes') }}
+{% endfor %}
+{% set ssh_from = mgmt_prefix ~ (',192.168.88.0/24' if edge_lab_access else '') %}
+{{ m.set('SSH solo desde ' ~ ssh_from, '[:tostr [/ip service get ssh address]] != "' ~ (ssh_from | replace(',', ';')) ~ '" || [/ip service get ssh disabled] = true', '/ip service set ssh disabled=no address=' ~ ssh_from) }}
+{% if edge_lab_access %}
+{{ m.set('Winbox solo desde 192.168.88.0/24', '[:tostr [/ip service get winbox address]] != "192.168.88.0/24"', '/ip service set winbox disabled=no address=192.168.88.0/24') }}
+{% else %}
+{{ m.set('Winbox deshabilitado', '[/ip service get winbox disabled] = false', '/ip service set winbox disabled=yes') }}
+{% endif %}
+{{ m.set('SSH: cifrado fuerte y sin reenvio', '[/ip ssh get strong-crypto] != true || [/ip ssh get forwarding-enabled] != "no"', '/ip ssh set strong-crypto=yes forwarding-enabled=no') }}
+{{ m.set('MAC server solo en MGMT', '[/tool mac-server get allowed-interface-list] != "MGMT"', '/tool mac-server set allowed-interface-list=MGMT') }}
+{{ m.set('MAC Winbox solo en MGMT', '[/tool mac-server mac-winbox get allowed-interface-list] != "MGMT"', '/tool mac-server mac-winbox set allowed-interface-list=MGMT') }}
+{{ m.set('Descubrimiento de vecinos solo en MGMT', '[/ip neighbor discovery-settings get discover-interface-list] != "MGMT"', '/ip neighbor discovery-settings set discover-interface-list=MGMT') }}
+{{ m.set('Bandwidth-test deshabilitado', '[/tool bandwidth-server get enabled] = true', '/tool bandwidth-server set enabled=no') }}
+{# ---------- Firewall de entrada: todo antes de "IN: drop all" ---------- #}
+{% set B = 'IN: drop all' %}
+{{ m.add('MGMT-ALLOWED ' ~ mgmt_prefix, '/ip firewall address-list', 'list=MGMT-ALLOWED address=' ~ mgmt_prefix, 'list=MGMT-ALLOWED address=' ~ mgmt_prefix ~ ' comment="Doc 10: SSH solo desde red PC-ANSIBLE"') }}
+{{ m.add('IN: established', '/ip firewall filter', 'comment="IN: established"', 'chain=input connection-state=established,related,untracked action=accept comment="IN: established"', B) }}
+{{ m.add('IN: invalid', '/ip firewall filter', 'comment="IN: invalid"', 'chain=input connection-state=invalid action=drop comment="IN: invalid"', B) }}
+{{ m.add('IN: icmp', '/ip firewall filter', 'comment="IN: icmp diagnostico"', 'chain=input protocol=icmp action=accept comment="IN: icmp diagnostico"', B) }}
+{{ m.add('IN: OSPF solo backbone', '/ip firewall filter', 'comment="IN: OSPF solo backbone"', 'chain=input protocol=ospf in-interface-list=BACKBONE action=accept comment="IN: OSPF solo backbone"', B) }}
+{{ m.add('IN: eBGP ' ~ bgp_peer.name, '/ip firewall filter', 'comment="IN: eBGP ' ~ bgp_peer.name ~ '"', 'chain=input protocol=tcp dst-port=179 in-interface-list=IXP src-address=' ~ bgp_peer.address ~ ' action=accept comment="IN: eBGP ' ~ bgp_peer.name ~ '"', B) }}
+{{ m.add('IN: iBGP loopbacks', '/ip firewall filter', 'comment="IN: iBGP loopbacks"', 'chain=input protocol=tcp dst-port=179 in-interface-list=BACKBONE src-address=' ~ ibgp_peer.address ~ ' dst-address=' ~ router_id ~ ' action=accept comment="IN: iBGP loopbacks"', B) }}
+{{ m.add('IN: SSH solo MGMT-ALLOWED', '/ip firewall filter', 'comment="IN: SSH solo MGMT-ALLOWED"', 'chain=input protocol=tcp dst-port=22 src-address-list=MGMT-ALLOWED action=accept comment="IN: SSH solo MGMT-ALLOWED"', B) }}
+{{ m.add('IN: SNMP', '/ip firewall filter', 'comment="IN: SNMP"', 'chain=input protocol=udp dst-port=161 src-address-list=MGMT-ALLOWED action=accept comment="IN: SNMP"', B) }}
+{% if edge_lab_access %}
+{{ m.add('MGMT-ALLOWED 192.168.88.0/24 (TEMP)', '/ip firewall address-list', 'list=MGMT-ALLOWED address=192.168.88.0/24', 'list=MGMT-ALLOWED address=192.168.88.0/24 comment="TEMP laboratorio - RETIRAR"') }}
+{{ m.add('IN: Winbox TEMP', '/ip firewall filter', 'comment="IN: Winbox TEMP"', 'chain=input protocol=tcp dst-port=8291 src-address=192.168.88.0/24 action=accept comment="IN: Winbox TEMP"', B) }}
+{% else %}
+{{ m.remove('Retirar regla Winbox TEMP', '/ip firewall filter', 'comment="IN: Winbox TEMP"') }}
+{{ m.remove('Retirar 192.168.88.0/24 de MGMT-ALLOWED', '/ip firewall address-list', 'list=MGMT-ALLOWED address=192.168.88.0/24') }}
+{% endif %}
+{{ m.add('IN: drop all', '/ip firewall filter', 'comment="IN: drop all"', 'chain=input action=drop comment="IN: drop all"') }}

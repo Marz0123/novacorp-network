@@ -1,0 +1,6 @@
+---
+- name: BGP en EDGE (AS, filtros, vecinos con MD5, anuncios, Null0)
+  ansible.builtin.include_role:
+    name: routeros
+  vars:
+    ros_template: bgp

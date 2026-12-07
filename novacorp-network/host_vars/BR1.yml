@@ -1,0 +1,59 @@
+---
+# BR1 - Cisco 1941 - Equipo 3 - EIGRP AS 100, DHCP y QoS de la sucursal
+router_id: 10.255.0.5
+ntp_source: Loopback0
+
+interfaces:
+  - {name: Loopback0, description: GESTION_BR1, ip: 10.255.0.5 255.255.255.255}
+  - {name: GigabitEthernet0/0, description: HACIA_HQ_R2_POR_VLAN70, ip: 10.9.2.2 255.255.255.252, enabled: true}
+  - {name: GigabitEthernet0/1, description: TRONCAL_A_SW_BR_FA0_1, enabled: true}
+  - {name: GigabitEthernet0/1.50, description: USUARIOS_SUCURSAL_VLAN50, dot1q: 50, ip: 10.3.50.1 255.255.255.0}
+  - {name: GigabitEthernet0/1.60, description: USUARIOS_SUCURSAL_VLAN60, dot1q: 60, ip: 10.3.60.1 255.255.255.0}
+  - {name: GigabitEthernet0/1.99, description: GESTION_SUCURSAL_VLAN99, dot1q: 99, ip: 10.3.99.1 255.255.255.0}
+  - {name: GigabitEthernet0/1.999, description: VLAN_NATIVA_SIN_DIRECCION_IP, dot1q: 999, native: true}
+
+eigrp:
+  asn: 100
+  networks:
+    - {net: 10.3.50.0, wild: 0.0.0.255}
+    - {net: 10.3.60.0, wild: 0.0.0.255}
+    - {net: 10.3.99.0, wild: 0.0.0.255}
+    - {net: 10.9.2.0, wild: 0.0.0.3}
+    - {net: 10.255.0.5, wild: 0.0.0.0}
+  active_interfaces: [GigabitEthernet0/0]
+  # Resumen 10.3.0.0/16 hacia HQ-R2 (doc 9.3)
+  summaries:
+    - {interface: GigabitEthernet0/0, line: ip summary-address eigrp 100 10.3.0.0 255.255.0.0}
+
+# Respaldo flotante hacia la gestion del HQ (AD 250: solo si EIGRP no la aprende)
+static_routes:
+  - ip route 10.1.0.0 255.255.0.0 10.9.2.1 250
+
+dhcp:
+  excluded:
+    - 10.3.50.1 10.3.50.20
+    - 10.3.60.1 10.3.60.20
+  pools:
+    - {name: BR_VLAN50, network: 10.3.50.0 255.255.255.0, router: 10.3.50.1, dns: 8.8.8.8 1.1.1.1}
+    - {name: BR_VLAN60, network: 10.3.60.0 255.255.255.0, router: 10.3.60.1, dns: 8.8.8.8 1.1.1.1}
+
+# QoS: prioriza SSH y SNMP hacia HQ-R2 (Gi0/0)
+extra_acls:
+  - name: BR_QOS_GESTION
+    acl_type: extended
+    aces:
+      - {grant: permit, protocol: tcp, source: {any: true}, destination: {any: true, port_protocol: {eq: '22'}}}
+      - {grant: permit, protocol: tcp, source: {any: true, port_protocol: {eq: '22'}}, destination: {any: true}}
+      - {grant: permit, protocol: udp, source: {any: true}, destination: {any: true, port_protocol: {eq: snmp}}}
+      - {grant: permit, protocol: udp, source: {any: true, port_protocol: {eq: snmp}}, destination: {any: true}}
+      - {grant: permit, protocol: udp, source: {any: true}, destination: {any: true, port_protocol: {eq: snmptrap}}}
+      - {grant: permit, protocol: udp, source: {any: true, port_protocol: {eq: snmptrap}}, destination: {any: true}}
+qos_config: |
+  class-map match-any BR_GESTION
+   match access-group name BR_QOS_GESTION
+  policy-map BR_HACIA_HQ
+   class BR_GESTION
+    priority percent 10
+   class class-default
+    fair-queue
+qos_service_policy: {interface: GigabitEthernet0/0, line: service-policy output BR_HACIA_HQ}

@@ -1,0 +1,23 @@
+{% import '_macros.j2' as m %}
+{% set ci = bgp_peer.chain_in %}
+{% set co = bgp_peer.chain_out %}
+{{ m.set('Instancia BGP AS ' ~ bgp_asn, '[/routing bgp instance get default as] != ' ~ bgp_asn ~ ' || [/routing bgp instance get default router-id] != ' ~ router_id, '/routing bgp instance set default as=' ~ bgp_asn ~ ' router-id=' ~ router_id) }}
+{# --- Entrada: rechaza privados y el bloque propio; al final la politica del EDGE --- #}
+{% for p in [['10.0.0.0/8', '8-32', 'IN: privado'], ['172.16.0.0/12', '12-32', 'IN: privado'], ['192.168.0.0/16', '16-32', 'IN: privado'], [public_block, '24-32', 'IN: bloque propio']] %}
+{{ m.add(ci ~ ' descarta ' ~ p[0], '/routing filter', 'chain=' ~ ci ~ ' prefix="' ~ p[0] ~ '"', 'chain=' ~ ci ~ ' prefix=' ~ p[0] ~ ' prefix-length=' ~ p[1] ~ ' action=discard comment="' ~ p[2] ~ '"', in_policy.comment) }}
+{% endfor %}
+{{ m.add(ci ~ ' politica: ' ~ in_policy.comment, '/routing filter', 'chain=' ~ ci ~ ' comment="' ~ in_policy.comment ~ '"', 'chain=' ~ ci ~ ' action=accept ' ~ in_policy.extra ~ ' comment="' ~ in_policy.comment ~ '"') }}
+{# --- Salida: solo el /24 y el /25 propio (doc 9.3) --- #}
+{{ m.add(co ~ ' anuncia ' ~ public_block, '/routing filter', 'chain=' ~ co ~ ' prefix="' ~ public_block ~ '"', 'chain=' ~ co ~ ' prefix=' ~ public_block ~ ' prefix-length=24 action=accept ' ~ out_aggregate.extra ~ ' comment="' ~ out_aggregate.comment ~ '"', 'OUT: todo lo demas') }}
+{{ m.add(co ~ ' anuncia ' ~ own_prefix, '/routing filter', 'chain=' ~ co ~ ' prefix="' ~ own_prefix ~ '"', 'chain=' ~ co ~ ' prefix=' ~ own_prefix ~ ' prefix-length=25 action=accept comment="OUT: /25 propio ' ~ inventory_hostname ~ '"', 'OUT: todo lo demas') }}
+{{ m.add(co ~ ' descarta el resto', '/routing filter', 'chain=' ~ co ~ ' comment="OUT: todo lo demas"', 'chain=' ~ co ~ ' action=discard comment="OUT: todo lo demas"') }}
+{# --- Vecinos --- #}
+{{ m.add('eBGP ' ~ bgp_peer.name, '/routing bgp peer', 'name=' ~ bgp_peer.name, 'name=' ~ bgp_peer.name ~ ' remote-address=' ~ bgp_peer.address ~ ' remote-as=' ~ bgp_peer.asn ~ ' in-filter=' ~ ci ~ ' out-filter=' ~ co ~ ' tcp-md5-key=' ~ vault_ebgp_md5 ~ ' comment="eBGP ' ~ bgp_peer.name ~ '"') }}
+{{ m.add('iBGP ' ~ ibgp_peer.name, '/routing bgp peer', 'name=' ~ ibgp_peer.name, 'name=' ~ ibgp_peer.name ~ ' remote-address=' ~ ibgp_peer.address ~ ' remote-as=' ~ bgp_asn ~ ' update-source=Loopback0 nexthop-choice=force-self multihop=yes tcp-md5-key=' ~ vault_ibgp_md5 ~ ' comment="iBGP por Loopback"') }}
+{{ m.set('Clave MD5 eBGP (Vault)', '[/routing bgp peer get [find name=' ~ bgp_peer.name ~ '] tcp-md5-key] != "' ~ vault_ebgp_md5 ~ '"', '/routing bgp peer set [find name=' ~ bgp_peer.name ~ '] tcp-md5-key=' ~ vault_ebgp_md5) }}
+{{ m.set('Clave MD5 iBGP (Vault)', '[/routing bgp peer get [find name=' ~ ibgp_peer.name ~ '] tcp-md5-key] != "' ~ vault_ibgp_md5 ~ '"', '/routing bgp peer set [find name=' ~ ibgp_peer.name ~ '] tcp-md5-key=' ~ vault_ibgp_md5) }}
+{# --- Anuncios y rutas a Null0 --- #}
+{{ m.add('Red BGP ' ~ public_block, '/routing bgp network', 'network=' ~ public_block, 'network=' ~ public_block ~ ' synchronize=no comment="Agregado empresarial"') }}
+{{ m.add('Red BGP ' ~ own_prefix, '/routing bgp network', 'network=' ~ own_prefix, 'network=' ~ own_prefix ~ ' synchronize=no comment="/25 de ' ~ inventory_hostname ~ '"') }}
+{{ m.add('Null0 ' ~ public_block, '/ip route', 'comment="Null0 agregado"', 'dst-address=' ~ public_block ~ ' type=blackhole comment="Null0 agregado"') }}
+{{ m.add('Null0 ' ~ own_prefix, '/ip route', 'comment="Null0 /25 ' ~ inventory_hostname ~ '"', 'dst-address=' ~ own_prefix ~ ' type=blackhole comment="Null0 /25 ' ~ inventory_hostname ~ '"') }}

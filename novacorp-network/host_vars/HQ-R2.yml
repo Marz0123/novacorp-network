@@ -1,0 +1,54 @@
+---
+# HQ-R2 - C8200L - Equipo 2/3 - ABR area 0 / area 2, BDR, redistribucion OSPF <-> EIGRP
+router_id: 10.255.0.4
+ntp_source: Loopback0
+
+interfaces:
+  - {name: Loopback0, description: Router-ID / gestion, ip: 10.255.0.4 255.255.255.255}
+  - {name: GigabitEthernet0/0/0, description: BACKBONE VLAN100 - SW-CORE Gi1/0/4, ip: 10.0.0.4 255.255.255.0, enabled: true}
+  - {name: GigabitEthernet0/0/1, description: TRONCAL a SW-HQ2 Gi1/0/1, enabled: true}
+  - {name: GigabitEthernet0/0/1.30, description: VLAN30 SERVIDORES_HQ, dot1q: 30, ip: 10.2.30.1 255.255.255.0}
+  - {name: GigabitEthernet0/0/1.40, description: VLAN40 INVITADOS_HQ, dot1q: 40, ip: 10.2.40.1 255.255.255.0, acl_in: GUEST-IN}
+  - {name: GigabitEthernet0/0/1.70, description: VLAN70 ENLACE HQ-R2 - BR1 (EIGRP), dot1q: 70, ip: 10.9.2.1 255.255.255.252}
+  - {name: GigabitEthernet0/0/1.99, description: VLAN99 GESTION_HQ2, dot1q: 99, ip: 10.2.99.1 255.255.255.0}
+  - {name: GigabitEthernet0/0/1.999, description: VLAN NATIVA (sin IP), dot1q: 999, native: true}
+
+ospf:
+  process: 1
+  active_interfaces: [GigabitEthernet0/0/0]
+  networks:
+    - {net: 10.0.0.0, wild: 0.0.0.255, area: 0}
+    - {net: 10.255.0.4, wild: 0.0.0.0, area: 0}
+    - {net: 10.2.0.0, wild: 0.0.255.255, area: 2}
+  area_ranges:
+    - {area: 2, net: 10.2.0.0, mask: 255.255.0.0}
+  # IOS XE 17 ya redistribuye con "subnets" y E2 por defecto y no lo muestra en el running-config
+  redistribute: [redistribute eigrp 100 route-map EIGRP-TO-OSPF]
+dr_priority: {GigabitEthernet0/0/0: 90}
+
+eigrp:
+  asn: 100
+  networks:
+    - {net: 10.9.2.0, wild: 0.0.0.3}
+  active_interfaces: [GigabitEthernet0/0/1.70]
+  redistribute: [redistribute ospf 1 metric 1000000 10 255 1 1500 route-map OSPF-TO-EIGRP]
+
+# Etiquetas: EIGRP->OSPF marca 100, OSPF->EIGRP marca 200; cada sentido descarta la del otro
+route_maps:
+  - {name: EIGRP-TO-OSPF, action: deny, seq: 10, lines: [match tag 200]}
+  - {name: EIGRP-TO-OSPF, action: permit, seq: 20, lines: [set tag 100]}
+  - {name: OSPF-TO-EIGRP, action: deny, seq: 10, lines: [match tag 100]}
+  - {name: OSPF-TO-EIGRP, action: permit, seq: 20, lines: [set tag 200]}
+
+# Invitados (VLAN 40) sin acceso a VLAN 10, 20, 30 ni a gestion; Internet permitido
+extra_acls:
+  - name: GUEST-IN
+    acl_type: extended
+    aces:
+      - {sequence: 10, grant: deny, protocol: ip, source: {address: 10.2.40.0, wildcard_bits: 0.0.0.255}, destination: {address: 10.1.10.0, wildcard_bits: 0.0.0.255}}
+      - {sequence: 20, grant: deny, protocol: ip, source: {address: 10.2.40.0, wildcard_bits: 0.0.0.255}, destination: {address: 10.1.20.0, wildcard_bits: 0.0.0.255}}
+      - {sequence: 30, grant: deny, protocol: ip, source: {address: 10.2.40.0, wildcard_bits: 0.0.0.255}, destination: {address: 10.2.30.0, wildcard_bits: 0.0.0.255}}
+      - {sequence: 40, grant: deny, protocol: ip, source: {address: 10.2.40.0, wildcard_bits: 0.0.0.255}, destination: {address: 10.1.99.0, wildcard_bits: 0.0.0.255}}
+      - {sequence: 50, grant: deny, protocol: ip, source: {address: 10.2.40.0, wildcard_bits: 0.0.0.255}, destination: {address: 10.2.99.0, wildcard_bits: 0.0.0.255}}
+      - {sequence: 60, grant: deny, protocol: ip, source: {address: 10.2.40.0, wildcard_bits: 0.0.0.255}, destination: {address: 10.3.99.0, wildcard_bits: 0.0.0.255}}
+      - {sequence: 70, grant: permit, protocol: ip, source: {any: true}, destination: {any: true}}

@@ -1,0 +1,25 @@
+---
+# SW-BR - WS-C2960+24TC-L (IOS 15.2(2)E) - sucursal (VLAN 50, 60, 99)
+mgmt_svi: {name: Vlan99, description: GESTION_SW-BR, ip: 10.3.99.11 255.255.255.0}
+default_gateway: 10.3.99.1
+# Llave SSH de 2048 bits con etiqueta (la original era de 1024). La genera el rol base si falta.
+ssh_rsa_label: SSH-RSA-2048
+stp_root_vlans: "50,60,99,999"
+stp_root_priority: 24576
+# El 2960 con 15.2(2)E muestra estas lineas con otra sintaxis; se escriben igual que en su running-config
+portfast_line: spanning-tree portfast
+psec_violation_line: switchport port-security violation  restrict
+
+switch_vlans:
+  - {vlan_id: 50, name: SUCURSAL_DATOS}
+  - {vlan_id: 60, name: SUCURSAL_USUARIOS}
+  - {vlan_id: 99, name: GESTION}
+  - {vlan_id: 999, name: NATIVA}
+
+trunk_ports:
+  - {name: FastEthernet0/1, description: TRUNK_A_BR1, allowed: "50,60,99,999"}
+router_ports: []
+user_ports:
+  - {name: FastEthernet0/2, description: PC-SUCURSAL, vlan: 50}
+  - {name: FastEthernet0/3, description: USUARIO_SUCURSAL, vlan: 60}
+unused_ports: "{{ (range(4, 25) | map('string') | map('regex_replace', '^', 'FastEthernet0/') | list) + ['GigabitEthernet0/1', 'GigabitEthernet0/2'] }}"

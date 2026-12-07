@@ -1,0 +1,33 @@
+---
+# ===================== Cisco (HQ-R1, HQ-R2) =====================
+- name: Route-maps de redistribucion (antes de usarlas en OSPF)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: route_maps.j2
+  when:
+    - ansible_network_os == 'cisco.ios.ios'
+    - route_maps is defined
+
+- name: Aplicar OSPF desde plantilla (ospf.j2)
+  ansible.builtin.include_role:
+    name: ios_template
+  vars:
+    tpl: ospf.j2
+  when: ansible_network_os == 'cisco.ios.ios'
+
+- name: Prioridad DR/BDR en la interfaz del backbone
+  cisco.ios.ios_config:
+    parents: "interface {{ item.key }}"
+    lines: "ip ospf priority {{ item.value }}"
+  loop: "{{ dr_priority | default({}) | dict2items }}"
+  when: ansible_network_os == 'cisco.ios.ios'
+  notify: guardar configuracion
+
+# ===================== MikroTik (EDGE1, EDGE2) =====================
+- name: OSPF en EDGE (area 0, prioridad 0, ruta por defecto E1)
+  ansible.builtin.include_role:
+    name: routeros
+  vars:
+    ros_template: ospf
+  when: ansible_network_os == 'community.routeros.routeros'

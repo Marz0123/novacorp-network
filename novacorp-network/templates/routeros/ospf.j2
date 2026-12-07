@@ -1,0 +1,10 @@
+{% import '_macros.j2' as m %}
+{% set inst = '[/routing ospf instance get [find default=yes] ' %}
+{{ m.set('Instancia OSPF: router-id y default E1 metrica ' ~ ospf_default_metric,
+   inst ~ 'router-id] != ' ~ router_id ~ ' || ' ~ inst ~ 'metric-default] != ' ~ ospf_default_metric ~ ' || ' ~ inst ~ 'distribute-default] != "if-installed-as-type-1"',
+   '/routing ospf instance set [find default=yes] router-id=' ~ router_id ~ ' distribute-default=if-installed-as-type-1 metric-default=' ~ ospf_default_metric) }}
+{{ m.add('Red 10.0.0.0/24 en area 0', '/routing ospf network', 'network=10.0.0.0/24', 'network=10.0.0.0/24 area=' ~ ospf_area ~ ' comment="Area 0 backbone"') }}
+{{ m.add('Loopback0 en area 0', '/routing ospf network', 'network=' ~ router_id ~ '/32', 'network=' ~ router_id ~ '/32 area=' ~ ospf_area ~ ' comment=Loopback0') }}
+{{ m.add('ether2 prioridad 0 (DROTHER)', '/routing ospf interface', 'interface=ether2', 'interface=ether2 network-type=broadcast priority=0 comment="Prioridad 0 (doc 9.3)"') }}
+{{ m.set('ether2 prioridad 0 (corrige si alguien la cambio)', '[/routing ospf interface get [find interface=ether2] priority] != 0', '/routing ospf interface set [find interface=ether2] priority=0') }}
+{{ m.add('Loopback0 pasiva', '/routing ospf interface', 'interface=Loopback0', 'interface=Loopback0 passive=yes') }}

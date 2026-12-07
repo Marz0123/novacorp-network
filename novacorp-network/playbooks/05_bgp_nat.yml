@@ -1,0 +1,8 @@
+---
+# Fase 4 - BGP, politicas y NAT con sobrecarga en los EDGE (Equipo 4)
+- name: BGP y NAT en EDGE1/EDGE2
+  hosts: edge
+  gather_facts: false
+  roles:
+    - bgp
+    - nat

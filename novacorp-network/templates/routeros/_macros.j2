@@ -1,0 +1,29 @@
+{#- Macros para RouterOS. Cada elemento que generan es {desc, check, do[, always]}:
+    check  = expresion RouterOS que es VERDADERA cuando hay que cambiar algo
+    do     = comando que hace el cambio
+    always = se aplica siempre sin reportar cambio (valores que RouterOS no deja leer, p. ej. contrasenas)
+    El rol "routeros" ejecuta: :if (check) do={ do; :put CAMBIO }  -> idempotente y con --check real -#}
+{% macro add(desc, path, find, args, before='') -%}
+- desc: '{{ desc }}'
+  check: '[:len [{{ path }} find where {{ find }}]] = 0'
+{% if before %}
+  do: ':local b [{{ path }} find where comment="{{ before }}"]; :if ([:len $b] > 0) do={ {{ path }} add {{ args }} place-before=[:pick $b 0] } else={ {{ path }} add {{ args }} }'
+{% else %}
+  do: '{{ path }} add {{ args }}'
+{% endif %}
+{%- endmacro %}
+{% macro set(desc, check, do) -%}
+- desc: '{{ desc }}'
+  check: '{{ check }}'
+  do: '{{ do }}'
+{%- endmacro %}
+{% macro always(desc, do) -%}
+- desc: '{{ desc }}'
+  always: true
+  do: '{{ do }}'
+{%- endmacro %}
+{% macro remove(desc, path, find) -%}
+- desc: '{{ desc }}'
+  check: '[:len [{{ path }} find where {{ find }}]] > 0'
+  do: '{{ path }} remove [{{ path }} find where {{ find }}]'
+{%- endmacro %}

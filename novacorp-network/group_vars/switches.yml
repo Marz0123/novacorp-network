@@ -1,0 +1,9 @@
+---
+domain_line: "ip domain-name {{ domain_name }}"
+no_lookup_line: no ip domain-lookup
+# C1000 (15.2(7)E) muestra "spanning-tree portfast edge"; SW-BR (2960) lo cambia en su host_vars
+portfast_line: spanning-tree portfast edge
+psec_violation_line: switchport port-security violation restrict
+
+# Los switches de capa 2 (SW-BR 2960 LAN Base) no tienen "show ip route"
+baseline_commands: [show version, show ip interface brief, show vlan brief, show interfaces trunk, show ip default-gateway]

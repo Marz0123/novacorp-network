@@ -1,0 +1,19 @@
+---
+ansible_connection: ansible.netcommon.network_cli
+ansible_network_os: cisco.ios.ios
+ansible_user: admin
+ansible_password: "{{ vault_admin_password }}"
+ansible_become: true
+ansible_become_method: enable
+ansible_become_password: "{{ vault_enable_secret }}"
+ansible_command_timeout: 90
+
+# Sintaxis que muestra IOS XE 17 / IOS 15.4 en el running-config.
+# Los switches (IOS 15.2 E) muestran "ip domain-name" y "no ip domain-lookup":
+# se sobrescribe en group_vars/switches.yml para que la comparacion sea idempotente.
+domain_line: "ip domain name {{ domain_name }}"
+no_lookup_line: no ip domain lookup
+vty_lines: ["0 4", "5 15"]
+
+# Linea base (08_backup.yml)
+baseline_commands: [show version, show ip route, show ip interface brief]

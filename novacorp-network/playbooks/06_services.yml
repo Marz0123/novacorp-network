@@ -1,0 +1,7 @@
+---
+# Fase 5 - Servicios y seguridad (Equipo 5): NTP, Syslog, SNMPv3, ACL VTY, ACL propias
+- name: Servicios de gestion y seguridad
+  hosts: routers:switches
+  gather_facts: false
+  roles:
+    - services

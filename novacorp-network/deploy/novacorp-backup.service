@@ -1,0 +1,13 @@
+# Respaldo diario de la red (08_backup.yml). Lo dispara novacorp-backup.timer.
+# Instalación: ver deploy/novacorp-backup.timer
+[Unit]
+Description=NovaCorp - respaldo de configuraciones (08_backup.yml)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=redcell
+WorkingDirectory=/home/redcell/novacorp-network
+Environment=ANSIBLE_DEPRECATION_WARNINGS=False
+ExecStart=/usr/bin/ansible-playbook playbooks/08_backup.yml

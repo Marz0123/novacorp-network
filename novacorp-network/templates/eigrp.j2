@@ -1,0 +1,14 @@
+{# EIGRP AS 100 (doc 9.3). "no auto-summary" es el valor por defecto desde IOS 15
+   y no aparece en el running-config; se omite para que la corrida sea idempotente. #}
+router eigrp {{ eigrp.asn }}
+{% for n in eigrp.networks %}
+ network {{ n.net }} {{ n.wild }}
+{% endfor %}
+ passive-interface default
+{% for i in eigrp.active_interfaces %}
+ no passive-interface {{ i }}
+{% endfor %}
+{% for r in eigrp.redistribute | default([]) %}
+ {{ r }}
+{% endfor %}
+ eigrp router-id {{ router_id }}

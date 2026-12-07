@@ -1,0 +1,3 @@
+---
+# HQ-R1 / HQ-R2 (IOS XE 17.6): las ACL aparecen con numero de secuencia en el running-config
+acl_sequences: true

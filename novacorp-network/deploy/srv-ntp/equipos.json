@@ -1,0 +1,14 @@
+{ "version": 1, "nomatch": "otros", "type": "string",
+  "table": [
+    {"index": "10.255.0.1", "value": "EDGE1"}, {"index": "10.0.0.1", "value": "EDGE1"},
+    {"index": "10.255.0.2", "value": "EDGE2"}, {"index": "10.0.0.2", "value": "EDGE2"},
+    {"index": "10.255.0.3", "value": "HQ-R1"}, {"index": "10.0.0.3", "value": "HQ-R1"},
+    {"index": "10.1.10.1", "value": "HQ-R1"}, {"index": "10.1.20.1", "value": "HQ-R1"}, {"index": "10.1.99.1", "value": "HQ-R1"},
+    {"index": "10.255.0.4", "value": "HQ-R2"}, {"index": "10.0.0.4", "value": "HQ-R2"},
+    {"index": "10.2.30.1", "value": "HQ-R2"}, {"index": "10.2.40.1", "value": "HQ-R2"}, {"index": "10.2.99.1", "value": "HQ-R2"}, {"index": "10.9.2.1", "value": "HQ-R2"},
+    {"index": "10.255.0.5", "value": "BR1"}, {"index": "10.9.2.2", "value": "BR1"},
+    {"index": "10.3.50.1", "value": "BR1"}, {"index": "10.3.60.1", "value": "BR1"}, {"index": "10.3.99.1", "value": "BR1"},
+    {"index": "10.0.0.11", "value": "SW-CORE"}, {"index": "10.1.99.11", "value": "SW-HQ1"},
+    {"index": "10.2.99.11", "value": "SW-HQ2"}, {"index": "10.3.99.11", "value": "SW-BR"},
+    {"index": "10.1.99.10", "value": "PC-ANSIBLE"}
+  ] }

@@ -1,0 +1,25 @@
+---
+# HQ-R1 - C8200L - Equipo 2 - ABR area 0 / area 1, DR del backbone
+router_id: 10.255.0.3
+vty_lines: ["0 4", "5 14"]
+ntp_source: Loopback0
+
+interfaces:
+  - {name: Loopback0, ip: 10.255.0.3 255.255.255.255}
+  - {name: GigabitEthernet0/0/0, description: BACKBONE-SW-CORE, ip: 10.0.0.3 255.255.255.0, enabled: true}
+  - {name: GigabitEthernet0/0/1, description: TRONCAL-SW-HQ1, enabled: true}
+  - {name: GigabitEthernet0/0/1.10, description: ADMIN, dot1q: 10, ip: 10.1.10.1 255.255.255.0}
+  - {name: GigabitEthernet0/0/1.20, description: VENTAS, dot1q: 20, ip: 10.1.20.1 255.255.255.0}
+  - {name: GigabitEthernet0/0/1.99, description: GESTION-HQ1, dot1q: 99, ip: 10.1.99.1 255.255.255.0}
+  - {name: GigabitEthernet0/0/1.999, description: VLAN NATIVA (sin IP), dot1q: 999, native: true}
+
+ospf:
+  process: 1
+  active_interfaces: [GigabitEthernet0/0/0]
+  networks:
+    - {net: 10.0.0.0, wild: 0.0.0.255, area: 0}
+    - {net: 10.255.0.3, wild: 0.0.0.0, area: 0}
+    - {net: 10.1.0.0, wild: 0.0.255.255, area: 1}
+  area_ranges:
+    - {area: 1, net: 10.1.0.0, mask: 255.255.0.0}
+dr_priority: {GigabitEthernet0/0/0: 100}

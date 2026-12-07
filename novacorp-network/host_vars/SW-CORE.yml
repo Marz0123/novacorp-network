@@ -1,0 +1,22 @@
+---
+# SW-CORE - C1000-24T - backbone VLAN 100 (area 0 de OSPF)
+mgmt_svi: {name: Vlan100, description: GESTION_SW-CORE, ip: 10.0.0.11 255.255.255.0}
+default_gateway: 10.0.0.3
+stp_root_vlans: "100"
+stp_root_priority: 24576
+
+switch_vlans:
+  - {vlan_id: 10, name: VLAN_ANSIBLE}
+  - {vlan_id: 100, name: BACKBONE_OSPF}
+  - {vlan_id: 999, name: NATIVA_NO_USAR}
+
+trunk_ports: []
+# Puertos hacia routers: acceso con PortFast, sin port-security ni BPDU Guard
+# (un BPDU de un EDGE MikroTik apagaria el backbone completo)
+router_ports:
+  - {name: GigabitEthernet1/0/1, description: BACKBONE_VLAN100_ROUTER, vlan: 100}   # EDGE1 ether2
+  - {name: GigabitEthernet1/0/2, description: BACKBONE_VLAN100_ROUTER, vlan: 100}   # EDGE2 ether2
+  - {name: GigabitEthernet1/0/3, description: BACKBONE_VLAN100_ROUTER, vlan: 100}   # HQ-R1 Gi0/0/0
+  - {name: GigabitEthernet1/0/4, description: BACKBONE_VLAN100_ROUTER, vlan: 100}   # HQ-R2 Gi0/0/0
+user_ports: []
+unused_ports: "{{ range(5, 25) | map('string') | map('regex_replace', '^', 'GigabitEthernet1/0/') | list }}"

@@ -1,0 +1,37 @@
+{# Capa 2 (doc 13, Equipo 5): troncales con nativa 999, puertos de acceso con
+   PortFast + BPDU Guard + port-security (max 2) y puertos sin uso apagados. #}
+spanning-tree mode rapid-pvst
+{% if stp_root_vlans is defined %}
+spanning-tree vlan {{ stp_root_vlans }} priority {{ stp_root_priority }}
+{% endif %}
+{% for p in trunk_ports | default([]) %}
+interface {{ p.name }}
+ description {{ p.description }}
+ switchport trunk allowed vlan {{ p.allowed }}
+ switchport trunk native vlan {{ native_vlan }}
+ switchport mode trunk
+{% endfor %}
+{% for p in router_ports | default([]) %}
+interface {{ p.name }}
+ description {{ p.description }}
+ switchport access vlan {{ p.vlan }}
+ switchport mode access
+ {{ portfast_line }}
+{% endfor %}
+{% for p in user_ports | default([]) %}
+interface {{ p.name }}
+ description {{ p.description }}
+ switchport access vlan {{ p.vlan }}
+ switchport mode access
+ switchport port-security maximum 2
+ {{ psec_violation_line }}
+ switchport port-security mac-address sticky
+ switchport port-security
+ {{ portfast_line }}
+ spanning-tree bpduguard enable
+{% endfor %}
+{% for p in unused_ports | default([]) %}
+interface {{ p }}
+ description PUERTO_SIN_USO
+ shutdown
+{% endfor %}
